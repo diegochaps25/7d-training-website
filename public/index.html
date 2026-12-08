@@ -263,26 +263,48 @@
             background: #f3f4f6;
         }
 
+        .site-nav-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+
+        .site-nav-actions .site-nav-podium {
+            display: none;
+        }
+
         @media (min-width: 1280px) {
+            .site-nav-inner {
+                display: grid;
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                align-items: center;
+                column-gap: 1.5rem;
+            }
+
             .site-nav-toggle {
                 display: none;
             }
 
+            .site-nav-actions {
+                margin-left: 0;
+                gap: 0.55rem;
+            }
+
+            .site-nav-actions .site-nav-podium {
+                display: inline-flex;
+                padding: 0.55rem 0.95rem;
+                font-size: 0.875rem;
+            }
+
             .site-nav-desktop {
                 display: flex;
-                flex: 1;
                 align-items: center;
-                justify-content: flex-end;
+                justify-content: center;
                 flex-wrap: nowrap;
                 gap: 0.35rem 1.15rem;
                 min-width: 0;
-                margin-left: 1.5rem;
-            }
-
-            .site-nav-desktop .site-nav-podium {
-                margin-left: 0.35rem;
-                padding: 0.55rem 0.95rem;
-                font-size: 0.875rem;
             }
 
             .site-nav-panel {
@@ -307,9 +329,10 @@
             <a href="#faq">FAQ</a>
             <a href="#blog">Blog</a>
             <a href="#assessment">Free Assessment</a>
-            <a href="https://www.7dtraining.app" target="_blank" rel="noopener noreferrer" class="site-nav-podium">Project Podium</a>
         </div>
-        <a href="https://www.instagram.com/7dtraining/" target="_blank" rel="noopener noreferrer" class="site-nav-instagram" aria-label="Instagram">
+        <div class="site-nav-actions">
+            <a href="https://www.7dtraining.app" target="_blank" rel="noopener noreferrer" class="site-nav-podium">Project Podium</a>
+            <a href="https://www.instagram.com/7dtraining/" target="_blank" rel="noopener noreferrer" class="site-nav-instagram" aria-label="Instagram">
             <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
                 <defs>
                     <radialGradient id="ig-nav" cx="30%" cy="107%" r="150%">
@@ -330,6 +353,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
             </svg>
         </button>
+        </div>
     </div>
     <div id="mobile-menu" class="site-nav-panel" hidden>
         <div class="site-nav-panel-scroll">
