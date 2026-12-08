@@ -30,6 +30,7 @@
             display: flex;
             align-items: center;
             min-width: 0;
+            flex-shrink: 0;
             text-decoration: none;
         }
 
@@ -272,9 +273,10 @@
                 flex: 1;
                 align-items: center;
                 justify-content: flex-end;
-                gap: 0.35rem 0.9rem;
+                flex-wrap: nowrap;
+                gap: 0.35rem 1.15rem;
                 min-width: 0;
-                margin-left: 1.25rem;
+                margin-left: 1.5rem;
             }
 
             .site-nav-desktop .site-nav-podium {
@@ -298,17 +300,13 @@
             <span class="text-xl font-bold text-primary">7D TRAINING</span>
         </a>
         <div class="site-nav-desktop">
-            <a href="#home">Home</a>
-            <a href="#challenge">The Challenge</a>
-            <a href="#method">Our Method</a>
-            <a href="#services">Why It Works</a>
-            <a href="#assessment">Assessment</a>
+            <a href="#challenge">Why It Works</a>
             <a href="#testimonials">Success Stories</a>
             <a href="#about">About Us</a>
             <a href="#plans">Plans</a>
             <a href="#faq">FAQ</a>
             <a href="#blog">Blog</a>
-            <a href="#get-started">Get Started</a>
+            <a href="#assessment">Free Assessment</a>
             <a href="https://www.7dtraining.app" target="_blank" rel="noopener noreferrer" class="site-nav-podium">Project Podium</a>
         </div>
         <a href="https://www.instagram.com/7dtraining/" target="_blank" rel="noopener noreferrer" class="site-nav-instagram" aria-label="Instagram">
@@ -335,17 +333,13 @@
     </div>
     <div id="mobile-menu" class="site-nav-panel" hidden>
         <div class="site-nav-panel-scroll">
-            <a class="site-nav-link" href="#home">Home</a>
-            <a class="site-nav-link" href="#challenge">The Challenge</a>
-            <a class="site-nav-link" href="#method">Our Method</a>
-            <a class="site-nav-link" href="#services">Why It Works</a>
+            <a class="site-nav-link" href="#challenge">Why It Works</a>
             <a class="site-nav-link" href="#assessment">Free Assessment</a>
             <a class="site-nav-link" href="#testimonials">Success Stories</a>
             <a class="site-nav-link" href="#about">About Us</a>
             <a class="site-nav-link" href="#plans">Coaching Plans</a>
             <a class="site-nav-link" href="#faq">FAQ</a>
             <a class="site-nav-link" href="#blog">Blog</a>
-            <a class="site-nav-link" href="#get-started">Get Started</a>
         </div>
         <div class="site-nav-panel-footer">
             <p>Open the athlete app</p>
@@ -429,6 +423,7 @@
     <section id="challenge" class="py-20 bg-surface">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-16">
+                <p class="text-sm font-semibold text-primary mb-3">Why It Works</p>
                 <h2 class="text-3xl md:text-4xl font-bold text-text-primary mb-6">
                     Are Generic Training Plans Holding You Back?
                 </h2>
