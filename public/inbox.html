@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <title>Coaching inbox - 7D Training</title>
+    <link rel="stylesheet" href="/css/main.css" />
+    <style>
+        body { background: #f8fafc; color: #111827; }
+        .inbox-nav {
+            background: #fff;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .inbox-nav-inner, .inbox-wrap {
+            max-width: 64rem;
+            margin: 0 auto;
+            padding: 0 1rem;
+        }
+        .inbox-nav-inner {
+            min-height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .inbox-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            color: #1e3a8a;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .inbox-brand img { height: 2.5rem; width: auto; }
+        .inbox-main { padding: 2rem 0 4rem; }
+        .inbox-lead { color: #6b7280; margin: 0.35rem 0 0; }
+        .inbox-stats, .inbox-toolbar, .inbox-card, .inbox-gate {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 1rem;
+        }
+        .inbox-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.75rem;
+            margin: 1.5rem 0;
+            padding: 0.75rem;
+        }
+        .inbox-stat { padding: 0.75rem; }
+        .inbox-stat b { display: block; font-size: 1.5rem; color: #1e3a8a; }
+        .inbox-stat span { color: #6b7280; font-size: 0.875rem; }
+        .inbox-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            align-items: center;
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .inbox-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .inbox-filters button, .inbox-link, .inbox-text-btn {
+            border: 1px solid #d1d5db;
+            background: #fff;
+            color: #1e3a8a;
+            border-radius: 999px;
+            padding: 0.4rem 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .inbox-filters button[aria-pressed="true"] {
+            background: #1e3a8a;
+            border-color: #1e3a8a;
+            color: #fff;
+        }
+        .inbox-toolbar input { flex: 1; min-width: 12rem; }
+        .inbox-card { padding: 1.25rem; margin-bottom: 1rem; }
+        .inbox-card header, .inbox-actions, .inbox-contact {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem 0.75rem;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .inbox-contact { justify-content: flex-start; margin: 0.75rem 0; color: #1e3a8a; }
+        .inbox-contact a { color: inherit; }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            padding: 0.2rem 0.6rem;
+            font-size: 0.75rem;
+            font-weight: 700;
+            background: #eff6ff;
+            color: #1e3a8a;
+        }
+        .badge.pending { background: #fff7ed; color: #c2410c; }
+        .badge.podium { background: #ecfdf5; color: #047857; }
+        .badge.assessment { background: #eff6ff; color: #1e40af; }
+        .inbox-summary {
+            display: grid;
+            gap: 0.75rem;
+            margin: 1rem 0;
+        }
+        .inbox-summary div {
+            background: #f8fafc;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+        }
+        .inbox-summary strong { display: block; color: #1e3a8a; font-size: 0.8rem; margin-bottom: 0.25rem; }
+        .inbox-summary p, .inbox-note, .muted { color: #4b5563; margin: 0; }
+        .inbox-note { width: 100%; min-height: 5.5rem; margin-top: 0.75rem; }
+        .inbox-actions { margin-top: 0.75rem; }
+        .inbox-actions .btn-primary, .inbox-actions .btn-outline, .inbox-link {
+            text-decoration: none;
+            text-align: center;
+        }
+        .inbox-link { border-radius: 0.5rem; }
+        .inbox-gate { max-width: 28rem; margin: 2rem auto; padding: 1.5rem; }
+        .inbox-error { color: #dc2626; font-size: 0.875rem; margin-top: 0.75rem; }
+        .inbox-banner {
+            background: #fff7ed;
+            border: 1px solid #fdba74;
+            color: #9a3412;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1rem;
+        }
+        .inbox-empty { padding: 2rem 1rem; text-align: center; color: #6b7280; }
+        @media (max-width: 640px) {
+            .inbox-stats { grid-template-columns: 1fr; }
+            .inbox-actions .btn-primary, .inbox-actions .btn-outline, .inbox-link { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="inbox-nav">
+        <div class="inbox-nav-inner">
+            <a class="inbox-brand" href="/">
+                <img src="/assets/images/photo_Logo_7d_Trainign-1757015790518.jpg" alt="7D TRAINING Logo">
+                <span>7D TRAINING</span>
+            </a>
+            <button type="button" id="sign-out" class="inbox-text-btn" hidden>Sign out</button>
+        </div>
+    </nav>
+    <main class="inbox-main">
+        <div class="inbox-wrap">
+            <h1>Coaching inbox</h1>
+            <p class="inbox-lead">Athlete assessments from the website. Reply from <a href="mailto:coaching@7dtraining.com">coaching@7dtraining.com</a> with a short assessment, or route them to Project Podium.</p>
+
+            <section id="gate" class="inbox-gate" hidden>
+                <h2>Open the inbox</h2>
+                <p class="muted">Enter the coaching inbox token from the site's hosting settings.</p>
+                <form id="gate-form">
+                    <label class="block text-sm font-medium" for="inbox-token" style="margin-top:1rem">Inbox token</label>
+                    <input id="inbox-token" name="token" type="password" autocomplete="current-password" required class="form-input" style="margin-top:0.5rem" />
+                    <button class="btn-primary" type="submit" style="margin-top:1rem">Open inbox</button>
+                    <p id="gate-error" class="inbox-error" role="alert"></p>
+                </form>
+            </section>
+
+            <section id="config" class="inbox-gate" hidden>
+                <h2>Inbox not ready</h2>
+                <p id="config-message" class="muted"></p>
+            </section>
+
+            <section id="app" hidden>
+                <p id="dev-banner" class="inbox-banner" hidden>This inbox is open on this computer because no inbox token is set. Set INBOX_TOKEN before athletes use the live site.</p>
+                <div class="inbox-stats">
+                    <div class="inbox-stat"><b id="count-pending">0</b><span>Needs review</span></div>
+                    <div class="inbox-stat"><b id="count-assessment">0</b><span>Short assessment</span></div>
+                    <div class="inbox-stat"><b id="count-podium">0</b><span>Project Podium</span></div>
+                </div>
+                <div class="inbox-toolbar">
+                    <div class="inbox-filters" role="group" aria-label="Filter assessments">
+                        <button type="button" data-filter="all" aria-pressed="true">All</button>
+                        <button type="button" data-filter="pending" aria-pressed="false">Needs review</button>
+                        <button type="button" data-filter="short_assessment" aria-pressed="false">Short assessment</button>
+                        <button type="button" data-filter="project_podium" aria-pressed="false">Project Podium</button>
+                    </div>
+                    <input id="search" class="form-input" type="search" placeholder="Search name or email" aria-label="Search assessments" />
+                    <button type="button" id="refresh" class="inbox-text-btn">Refresh</button>
+                </div>
+                <div id="list"></div>
+            </section>
+        </div>
+    </main>
+    <script>
+        const PODIUM_URL = "https://www.7dtraining.app";
+        const COACHING_EMAIL = "coaching@7dtraining.com";
+        const listEl = document.getElementById("list");
+        const appEl = document.getElementById("app");
+        const gateEl = document.getElementById("gate");
+        const configEl = document.getElementById("config");
+        let inquiries = [];
+        let filter = "all";
+
+        function routeLabel(route) {
+            if (route === "project_podium") return "Project Podium";
+            if (route === "short_assessment") return "Short assessment";
+            return "Needs review";
+        }
+
+        function badgeClass(route) {
+            if (route === "project_podium") return "badge podium";
+            if (route === "short_assessment") return "badge assessment";
+            return "badge pending";
+        }
+
+        function when(value) {
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return "";
+            return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+        }
+
+        function mailBody(inquiry, route) {
+            const greeting = `Hi ${inquiry.firstName},\n\nThanks for completing the 7D Training assessment.\n\n`;
+            const summary = `Focus: ${inquiry.focus}\n\nWeekly structure: ${inquiry.structure}\n\nPriorities: ${inquiry.priorities}\n\n`;
+            const close = route === "project_podium"
+                ? `Based on your experience and the time you have each week, Project Podium is the right place to start:\n${PODIUM_URL}\n\nReply if you want a coach to look at the plan with you.\n\nDiego\n7D Training\n${COACHING_EMAIL}`
+                : `Here is your short assessment. Reply with your next race, or the limiter you most want to move, and I will turn this into the next block of training.\n\nDiego\n7D Training\n${COACHING_EMAIL}`;
+            return greeting + summary + close;
+        }
+
+        function mailto(inquiry, route) {
+            const subject = route === "project_podium"
+                ? "Start with Project Podium"
+                : "Your 7D Training assessment";
+            return `mailto:${encodeURIComponent(inquiry.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(inquiry, route))}`;
+        }
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text != null) node.textContent = text;
+            return node;
+        }
+
+        function showCounts() {
+            const count = (route) => inquiries.filter((item) => item.route === route).length;
+            document.getElementById("count-pending").textContent = String(count("pending"));
+            document.getElementById("count-assessment").textContent = String(count("short_assessment"));
+            document.getElementById("count-podium").textContent = String(count("project_podium"));
+        }
+
+        function visibleInquiries() {
+            const query = document.getElementById("search").value.trim().toLowerCase();
+            return inquiries.filter((item) => {
+                if (filter !== "all" && item.route !== filter) return false;
+                if (!query) return true;
+                const haystack = [item.firstName, item.lastName, item.email, item.phone, item.goalLabels.join(" ")].join(" ").toLowerCase();
+                return haystack.includes(query);
+            });
+        }
+
+        function render() {
+            showCounts();
+            listEl.replaceChildren();
+            const visible = visibleInquiries();
+            if (visible.length === 0) {
+                listEl.append(el("p", "inbox-empty", inquiries.length === 0
+                    ? "No assessments yet. When an athlete finishes the form, they show up here."
+                    : "No assessments match this filter."));
+                return;
+            }
+            for (const inquiry of visible) listEl.append(renderCard(inquiry));
+        }
+
+        function renderCard(inquiry) {
+            const card = el("article", "inbox-card");
+            const header = el("header");
+            const title = el("div");
+            title.append(el("h2", null, `${inquiry.firstName} ${inquiry.lastName}`));
+            title.querySelector("h2").style.margin = "0";
+            title.append(el("p", "muted", when(inquiry.createdAt)));
+            const badges = el("div");
+            badges.append(el("span", badgeClass(inquiry.route), routeLabel(inquiry.route)));
+            badges.append(el("span", "badge", inquiry.suggestedRoute === "project_podium" ? "Suggested: Project Podium" : "Suggested: short assessment"));
+            header.append(title, badges);
+
+            const contact = el("div", "inbox-contact");
+            const email = el("a", null, inquiry.email);
+            email.href = `mailto:${encodeURIComponent(inquiry.email)}`;
+            contact.append(email);
+            if (inquiry.phone) {
+                const phone = el("a", null, inquiry.phone);
+                phone.href = `tel:${inquiry.phone.replace(/[^\d+]/g, "")}`;
+                contact.append(phone);
+            }
+
+            const facts = el("p", "muted", `${inquiry.experienceLabel} · ${inquiry.hoursLabel} · ${inquiry.goalLabels.join(", ") || "Goals not selected"}`);
+            const summary = el("div", "inbox-summary");
+            for (const [label, text] of [["Focus level", inquiry.focus], ["Recommended structure", inquiry.structure], ["Sport priorities", inquiry.priorities]]) {
+                const block = el("div");
+                block.append(el("strong", null, label), el("p", null, text));
+                summary.append(block);
+            }
+
+            const note = el("textarea", "form-input inbox-note");
+            note.value = inquiry.coachNote;
+            note.setAttribute("aria-label", `Note for ${inquiry.firstName} ${inquiry.lastName}`);
+            note.maxLength = 2000;
+
+            const actions = el("div", "inbox-actions");
+            const save = el("button", "btn-outline", "Save note");
+            save.type = "button";
+            const assessment = el("button", "btn-outline", "Mark short assessment");
+            assessment.type = "button";
+            const podium = el("button", "btn-primary", "Route to Project Podium");
+            podium.type = "button";
+            const emailAssessment = el("a", "inbox-link", "Email short assessment");
+            emailAssessment.href = mailto(inquiry, "short_assessment");
+            const emailPodium = el("a", "inbox-link", "Email Project Podium link");
+            emailPodium.href = mailto(inquiry, "project_podium");
+            actions.append(save, assessment, podium, emailAssessment, emailPodium);
+
+            const error = el("p", "inbox-error");
+            error.hidden = true;
+
+            save.addEventListener("click", () => savePatch(inquiry, { coachNote: note.value }, save, error));
+            assessment.addEventListener("click", () => savePatch(inquiry, { route: "short_assessment", coachNote: note.value }, assessment, error));
+            podium.addEventListener("click", () => savePatch(inquiry, { route: "project_podium", coachNote: note.value }, podium, error));
+
+            card.append(header, contact, facts, summary, note, actions, error);
+            return card;
+        }
+
+        async function savePatch(inquiry, body, button, error) {
+            button.disabled = true;
+            error.hidden = true;
+            try {
+                const response = await fetch(`/api/inbox/inquiries/${inquiry.id}`, {
+                    method: "PATCH",
+                    headers: { "content-type": "application/json", accept: "application/json" },
+                    body: JSON.stringify(body),
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (response.status === 401) return showGate();
+                if (!response.ok) throw new Error(payload.error || "Could not save this assessment.");
+                inquiries = inquiries.map((item) => item.id === payload.inquiry.id ? payload.inquiry : item);
+                render();
+            } catch (err) {
+                error.hidden = false;
+                error.textContent = err.message;
+                button.disabled = false;
+            }
+        }
+
+        function showGate() {
+            appEl.hidden = true;
+            configEl.hidden = true;
+            gateEl.hidden = false;
+            document.getElementById("sign-out").hidden = true;
+        }
+
+        function showConfig(message) {
+            appEl.hidden = true;
+            gateEl.hidden = true;
+            configEl.hidden = false;
+            document.getElementById("config-message").textContent = message;
+            document.getElementById("sign-out").hidden = true;
+        }
+
+        function showApp(devAccess) {
+            gateEl.hidden = true;
+            configEl.hidden = true;
+            appEl.hidden = false;
+            document.getElementById("dev-banner").hidden = !devAccess;
+            document.getElementById("sign-out").hidden = devAccess;
+            render();
+        }
+
+        async function load() {
+            const response = await fetch("/api/inbox/inquiries", { headers: { accept: "application/json" } });
+            const payload = await response.json().catch(() => ({}));
+            if (response.status === 401) return showGate();
+            if (response.status === 503) return showConfig(payload.error || "Assessment storage is not configured yet.");
+            if (!response.ok) return showConfig(payload.error || "The inbox could not be loaded.");
+            inquiries = payload.inquiries || [];
+            showApp(payload.devAccess === true);
+        }
+
+        document.getElementById("gate-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const error = document.getElementById("gate-error");
+            error.textContent = "";
+            const response = await fetch("/api/inbox/session", {
+                method: "POST",
+                headers: { "content-type": "application/json", accept: "application/json" },
+                body: JSON.stringify({ token: document.getElementById("inbox-token").value }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                error.textContent = payload.error || "That token was not accepted.";
+                return;
+            }
+            document.getElementById("inbox-token").value = "";
+            await load();
+        });
+
+        document.getElementById("sign-out").addEventListener("click", async () => {
+            await fetch("/api/inbox/session", { method: "DELETE" });
+            inquiries = [];
+            showGate();
+        });
+
+        document.getElementById("refresh").addEventListener("click", load);
+        document.getElementById("search").addEventListener("input", render);
+        document.querySelectorAll(".inbox-filters button").forEach((button) => {
+            button.addEventListener("click", () => {
+                filter = button.dataset.filter;
+                document.querySelectorAll(".inbox-filters button").forEach((item) => {
+                    item.setAttribute("aria-pressed", item === button ? "true" : "false");
+                });
+                render();
+            });
+        });
+
+        load().catch(() => showConfig("The inbox could not be loaded."));
+    </script>
+</body>
+</html>
