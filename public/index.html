@@ -986,19 +986,19 @@
                         <div class="grid md:grid-cols-2 gap-6">
                             <div>
                                 <label class="block text-sm font-medium text-text-primary mb-2">First Name *</label>
-                                <input type="text" name="firstName" required class="form-input" />
+                                <input type="text" name="firstName" required autocomplete="given-name" class="form-input" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-text-primary mb-2">Last Name *</label>
-                                <input type="text" name="lastName" required class="form-input" />
+                                <input type="text" name="lastName" required autocomplete="family-name" class="form-input" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-text-primary mb-2">Email Address *</label>
-                                <input type="email" name="email" required class="form-input" />
+                                <input type="email" name="email" required autocomplete="email" class="form-input" />
                             </div>
                             <div>
                                 <label class="block text-sm font-medium text-text-primary mb-2">Phone Number</label>
-                                <input type="tel" name="phone" class="form-input" />
+                                <input type="tel" name="phone" autocomplete="tel" class="form-input" />
                             </div>
                         </div>
                         <div class="mt-6">
@@ -1024,6 +1024,7 @@
                             Get My Assessment
                         </button>
                     </div>
+                    <p id="assessment-error" class="hidden mt-4 text-sm" role="alert" style="color:#DC2626"></p>
                 </form>
 
                 <!-- Instant Assessment Results (shown after submit) -->
@@ -1054,10 +1055,10 @@
                     <div class="bg-primary-50 rounded-xl p-6 mb-6">
                         <h4 class="font-semibold text-text-primary mb-2">What happens next?</h4>
                         <p class="text-sm text-text-secondary mb-3" id="result-next-steps">
-                            We received your details. A coach will review your answers and reach out shortly with a more detailed training recommendation.
+                            A coach will review these answers and email you a short assessment with the next step for your training.
                         </p>
-                        <p class="text-sm text-text-secondary">
-                            You should also receive a confirmation email at the address you provided.
+                        <p class="text-sm text-text-secondary" id="result-follow-up">
+                            We saved your assessment. We'll follow up from coaching@7dtraining.com. You can also message us on WhatsApp.
                         </p>
                     </div>
                     <div class="flex flex-col sm:flex-row gap-3 justify-center">
@@ -1669,6 +1670,7 @@
                 </div>
                 <div class="flex space-x-6 text-sm text-blue-200">
                     <a href="/pages/privacy_policy.html" class="hover:text-white transition-colors">Privacy Policy</a>
+                    <a href="/inbox.html" class="hover:text-white transition-colors">Coaching inbox</a>
                 </div>
             </div>
         </div>
@@ -1794,123 +1796,87 @@
             return true;
         }
 
-        // Assessment option selection
-        document.addEventListener('click', function(e) {
-            if (e.target.closest('.assessment-option')) {
-                const option = e.target.closest('.assessment-option');
-                const input = option.querySelector('input');
-                const container = option.querySelector('div');
-                
-                if (input.type === 'radio') {
-                    // Clear other selections in the same group
-                    const groupName = input.name;
-                    document.querySelectorAll(`input[name="${groupName}"]`).forEach(radio => {
-                        radio.closest('.assessment-option').querySelector('div').classList.remove('border-primary', 'bg-primary-50');
-                        radio.closest('.assessment-option').querySelector('div').classList.add('border-gray-200');
-                    });
-                    
-                    input.checked = true;
-                    container.classList.remove('border-gray-200');
-                    container.classList.add('border-primary', 'bg-primary-50');
-                } else if (input.type === 'checkbox') {
-                    input.checked = !input.checked;
-                    if (input.checked) {
-                        container.classList.remove('border-gray-200');
-                        container.classList.add('border-primary', 'bg-primary-50');
-                    } else {
-                        container.classList.remove('border-primary', 'bg-primary-50');
-                        container.classList.add('border-gray-200');
-                    }
-                }
-            }
-        });
-
-        // Assessment form submission
-        // 1) Replace FORMSPREE_ENDPOINT below with your Formspree form URL (https://formspree.io)
-        //    Example: 'https://formspree.io/f/xxxxxxxx'
-        // 2) In Formspree settings, enable auto-reply so athletes get a confirmation email
-        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/YOUR_FORM_ID';
-
-        const experienceInsights = {
-            beginner: 'Build a durable aerobic base first. We will emphasize consistency, technique, and injury prevention before intensity.',
-            intermediate: 'You are ready for structured periodization. We will identify limiters, balance load/recovery, and target race-specific gains.',
-            advanced: 'Focus shifts to optimization: sharper intensity distribution, race pacing, and data-driven adjustments from TrainingPeaks.',
-            elite: 'We will refine peaking, race execution, and marginal gains across swim, bike, and run while protecting recovery quality.'
-        };
-
-        const timeInsights = {
-            '5-7': 'With 5–7 hours/week, expect 3–5 quality sessions prioritizing key workouts and smart recovery days.',
-            '8-12': 'With 8–12 hours/week, we can balance all three disciplines well—ideal for Olympic and 70.3 build phases.',
-            '13-18': 'With 13–18 hours/week, long sessions and race-specific blocks become sustainable for Ironman-level goals.',
-            '19+': 'With 19+ hours/week, we will carefully manage intensity and recovery so volume converts into performance, not fatigue.'
-        };
-
-        const goalLabels = {
-            triathlon: 'Triathlon',
-            swimming: 'Ocean Man / Open Water',
-            cycling: 'Cycling / MTB',
-            running: 'Marathon / Ultra'
-        };
-
-        function buildAssessmentSummary(form) {
-            const experience = form.querySelector('input[name="experience"]:checked')?.value || 'intermediate';
-            const time = form.querySelector('input[name="time"]:checked')?.value || '8-12';
-            const goals = [...form.querySelectorAll('input[name="goals"]:checked')].map(g => g.value);
-            const firstName = form.querySelector('input[name="firstName"]')?.value?.trim() || 'Athlete';
-
-            document.getElementById('results-intro').textContent =
-                `Thanks ${firstName} — based on your answers, here is your personalized starting point.`;
-            document.getElementById('result-experience').textContent = experienceInsights[experience] || experienceInsights.intermediate;
-            document.getElementById('result-time').textContent = timeInsights[time] || timeInsights['8-12'];
-            document.getElementById('result-goals').textContent = goals.length
-                ? `Primary focus: ${goals.map(g => goalLabels[g] || g).join(', ')}. Your plan will prioritize these disciplines while keeping supporting fitness balanced.`
-                : 'We will clarify your primary race goals on our follow-up call and structure the plan around them.';
+        function syncAssessmentOption(input) {
+            if (!input) return;
+            const group = input.type === 'radio'
+                ? document.querySelectorAll(`input[name="${input.name}"]`)
+                : [input];
+            group.forEach(function (item) {
+                const box = item.closest('.assessment-option')?.querySelector('div');
+                if (!box) return;
+                box.classList.toggle('border-primary', item.checked);
+                box.classList.toggle('bg-primary-50', item.checked);
+                box.classList.toggle('border-gray-200', !item.checked);
+            });
         }
 
-        document.getElementById('assessment-form').addEventListener('submit', async function(e) {
+        document.addEventListener('click', function (e) {
+            const option = e.target.closest('.assessment-option');
+            if (!option || !option.closest('#assessment-form')) return;
+            const input = option.querySelector('input');
+            requestAnimationFrame(function () { syncAssessmentOption(input); });
+        });
+
+        function showAssessmentError(message) {
+            const error = document.getElementById('assessment-error');
+            error.textContent = message;
+            error.classList.remove('hidden');
+        }
+
+        function showSavedAssessment(form, saved) {
+            const firstName = saved.firstName || form.querySelector('input[name="firstName"]')?.value?.trim() || 'there';
+            document.getElementById('results-intro').textContent =
+                `Thanks ${firstName} — based on your answers, here is your personalized starting point.`;
+            document.getElementById('result-experience').textContent = saved.focus;
+            document.getElementById('result-time').textContent = saved.structure;
+            document.getElementById('result-goals').textContent = saved.priorities;
+            document.getElementById('result-next-steps').textContent = saved.nextSteps;
+            document.getElementById('result-follow-up').textContent = saved.followUp;
+            form.classList.add('hidden');
+            document.getElementById('assessment-results').classList.remove('hidden');
+            document.getElementById('assessment-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.getElementById('assessment-form').addEventListener('submit', async function (e) {
             e.preventDefault();
             if (!validateCurrentStep()) return;
 
             const form = this;
             const submitBtn = document.getElementById('submit-btn');
+            const error = document.getElementById('assessment-error');
             const originalLabel = submitBtn.textContent;
+            error.classList.add('hidden');
             submitBtn.disabled = true;
             submitBtn.textContent = 'Sending...';
 
-            const formData = new FormData(form);
-            const goals = formData.getAll('goals');
-            formData.set('goals', goals.join(', ') || 'Not specified');
-            formData.set('_subject', 'New 7D Training Assessment Lead');
-            formData.set('_replyto', formData.get('email'));
+            const payload = {
+                firstName: form.querySelector('input[name="firstName"]')?.value || '',
+                lastName: form.querySelector('input[name="lastName"]')?.value || '',
+                email: form.querySelector('input[name="email"]')?.value || '',
+                phone: form.querySelector('input[name="phone"]')?.value || '',
+                experience: form.querySelector('input[name="experience"]:checked')?.value || '',
+                goals: [...form.querySelectorAll('input[name="goals"]:checked')].map(function (goal) { return goal.value; }),
+                weeklyHours: form.querySelector('input[name="time"]:checked')?.value || '',
+                consent: form.querySelector('input[name="consent"]')?.checked === true
+            };
 
-            buildAssessmentSummary(form);
-
-            let submitted = false;
-            if (FORMSPREE_ENDPOINT && !FORMSPREE_ENDPOINT.includes('YOUR_FORM_ID')) {
-                try {
-                    const response = await fetch(FORMSPREE_ENDPOINT, {
-                        method: 'POST',
-                        body: formData,
-                        headers: { 'Accept': 'application/json' }
-                    });
-                    submitted = response.ok;
-                } catch (err) {
-                    console.error('Assessment submit failed:', err);
+            try {
+                const response = await fetch('/api/assessments', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const saved = await response.json().catch(function () { return {}; });
+                if (!response.ok) {
+                    showAssessmentError(saved.error || 'We could not save your assessment right now. Please try again or WhatsApp us at +57 3134190663.');
+                    return;
                 }
-            } else {
-                console.warn('Formspree endpoint not configured. Lead data logged locally only.', Object.fromEntries(formData));
-                submitted = true; // still show results during setup
-            }
-
-            submitBtn.disabled = false;
-            submitBtn.textContent = originalLabel;
-
-            if (submitted) {
-                form.classList.add('hidden');
-                document.getElementById('assessment-results').classList.remove('hidden');
-                document.getElementById('assessment-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                alert('We could not send your assessment right now. Please try again or WhatsApp us at +57 3134190663.');
+                showSavedAssessment(form, saved);
+            } catch (err) {
+                showAssessmentError('We could not save your assessment right now. Please try again or WhatsApp us at +57 3134190663.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalLabel;
             }
         });
 

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/**/*.mjs": {
+      "includeFiles": "api/_lib/migrations/**"
+    }
+  },
   "redirects": [
     {
       "source": "/pages/landing_page.html",

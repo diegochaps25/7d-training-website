@@ -5,7 +5,9 @@
   "main": "index.html",
   "dependencies": {
     "@dhiwise/component-tagger": "^1.0.10",
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/forms": "^0.5.7",
+    "pg": "^8.23.1",
     "tailwindcss-animate": "^1.0.7",
     "tailwindcss-elevation": "^2.0.0",
     "tailwindcss-fluid-type": "^2.0.7"
@@ -13,7 +15,8 @@
   "scripts": {
     "build:css": "npx @dhiwise/component-tagger && npx tailwindcss -i ./css/tailwind.css -o ./public/css/main.css",
     "watch:css": "npx @dhiwise/component-tagger && npx tailwindcss -i ./css/tailwind.css -o ./public/css/main.css --watch",
-    "serve": "live-server public --port=5173 --open=/ --watch=public",
+    "serve": "node server.mjs",
+    "migrate": "node scripts/migrate.mjs",
     "dev": "concurrently -k \"npm run watch:css\" \"npm run serve\""
   },
   "author": "",
