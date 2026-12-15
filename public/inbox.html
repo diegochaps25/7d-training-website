@@ -148,6 +148,11 @@
         button:disabled { opacity:.55; cursor:not-allowed; }
         .inbox-card .badge { margin:3px; }
         [hidden] { display:none !important; }
+        #compose { width:min(96vw,740px); padding:18px 24px; }
+        .view-mode { margin:14px 0 10px; }
+        #email-preview { display:block; width:100%; height:clamp(260px,52dvh,720px); border:1px solid #dce5f2; border-radius:12px; }
+        #compose .inbox-actions { position:sticky; bottom:-18px; background:white; padding:10px 0; }
+        @media(max-width:540px){#compose{padding:14px} #compose .inbox-actions{bottom:-14px;flex-wrap:nowrap} #compose .btn-primary{width:auto} .view-mode button{font-size:14px}}
     </style>
 </head>
 <body>
@@ -207,13 +212,21 @@
             <h2 id="compose-title"></h2>
             <p>From coaching@7dtraining.com</p><p id="recipient"></p>
             <label>Subject<input class="form-input" id="subject" required maxlength="150"></label>
-            <label>Message<textarea class="form-input" id="message" required maxlength="5000"></textarea></label>
+            <div class="inbox-filters view-mode" role="group" aria-label="Email view">
+                <button type="button" id="view-email">Preview email</button>
+                <button type="button" id="edit-email">Edit message</button>
+            </div>
+            <div id="editor-panel" hidden>
+                <label>Message<textarea class="form-input" id="message" required maxlength="5000"></textarea></label>
+                <p>The logo, action button and Diego’s signature are added automatically.</p>
+            </div>
+            <iframe id="email-preview" title="Email preview" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>
             <p id="send-error" role="alert" class="inbox-error"></p>
             <div class="inbox-actions"><button type="button" class="inbox-text-btn" id="cancel">Cancel</button><button class="btn-primary" id="send" type="submit">Send email</button></div>
         </form>
     </dialog>
-    <script>
-        const PODIUM_URL = "https://www.7dtraining.app";
+    <script type="module">
+        import { renderEmail } from './coaching-email.mjs';
         const COACHING_EMAIL = "coaching@7dtraining.com";
         const listEl = document.getElementById("list");
         const appEl = document.getElementById("app");
@@ -248,13 +261,25 @@
         function draftFor(item, route) {
             const podium = route === 'project_podium';
             const goal = item.goalLabels.join(' and ') || 'endurance training';
-            const intro = 'Hi ' + item.firstName + ',\n\nThanks for sharing your goals with 7D Training. You mentioned ' + goal + ' and ' + item.hoursLabel.toLowerCase() + ' available for training.';
+            const intro = 'Hi ' + item.firstName + ',\n\nThanks for sharing your goals with 7D Training. You have ' + item.hoursLabel.toLowerCase() + ' to dedicate to ' + goal.toLowerCase() + '. Here’s where I’d start.';
             const next = podium
-                ? 'I recommend starting with Project Podium. You can build your training around the time you have each week.\n\nGet started here: ' + PODIUM_URL + '\n\nWhich event are you preparing for? Reply with the date and I can help you choose where to start.'
-                : 'With one-on-one coaching, I can adapt your plan each week around your schedule and how you’re recovering.\n\nWhat’s your next race or goal, and what’s getting in the way right now? Reply with those two details and I’ll suggest how we could work together.';
+                ? 'Open Project Podium and choose a goal that fits your schedule. For your first week, start with the days you can train consistently.\n\nIf you’re preparing for a race, reply with the event and date so I can help you get started.'
+                : 'With one-on-one coaching, I’ll adjust your plan each week based on your schedule and recovery.\n\nTell me about your next race or goal and what’s getting in the way. Send me a WhatsApp message or reply to this email, and we can talk about how to work together.';
             return {subject: podium ? 'Your 7D assessment and Project Podium invitation' : 'Your 7D assessment and a personal coaching plan',
-                text: [intro, item.focus, item.structure, next, 'Diego\n7D Training\n' + COACHING_EMAIL].join('\n\n')};
+                text: [intro, item.focus, item.structure, next].join('\n\n')};
         }
+        function displayEmail(previewMode) {
+            byId('editor-panel').hidden = previewMode;
+            byId('email-preview').hidden = !previewMode;
+            byId('view-email').setAttribute('aria-pressed',String(previewMode));
+            byId('edit-email').setAttribute('aria-pressed',String(!previewMode));
+            if (previewMode) {
+                byId('email-preview').srcdoc = renderEmail(active.route, byId('message').value).html;
+            }
+        }
+        byId('view-email').onclick = () => displayEmail(true);
+        byId('edit-email').onclick = () => displayEmail(false);
+        byId('message').oninvalid = () => displayEmail(false);
         function preview(item, route) {
             const key = item.id + route;
             active = {item, route, key};
@@ -266,13 +291,15 @@
             const test = /\.invalid$/i.test(item.email);
             byId('send').disabled = !mailReady || test;
             byId('send-error').textContent = test ? 'Preview only. This test address cannot receive email.' : !mailReady ? 'Connect Private Email in Vercel to send.' : '';
+            displayEmail(true);
             compose.showModal();
+            compose.scrollTop = 0;
         }
         function remember() {
             if (active) drafts.set(active.key,{subject:byId('subject').value,text:byId('message').value});
         }
         byId('cancel').onclick = () => compose.close();
-        compose.onclose = () => { remember(); active = null; };
+        compose.onclose = () => { byId('email-preview').removeAttribute('srcdoc'); remember(); active = null; };
         compose.oncancel = event => { if (byId('cancel').disabled) event.preventDefault(); };
         byId('send-form').onsubmit = async event => {
             event.preventDefault();
