@@ -132,6 +132,22 @@
             .inbox-stats { grid-template-columns: 1fr; }
             .inbox-actions .btn-primary, .inbox-actions .btn-outline, .inbox-link { width: 100%; }
         }
+        #compose { margin:auto; border:0; color:#172554; border-radius:18px; width:min(94vw,650px); max-height:92dvh; padding:clamp(16px,4vw,30px); overflow:auto; overflow-wrap:anywhere; }
+        #compose::backdrop { background:rgba(15,23,42,.58); }
+        #compose h2 { font-size:1.35rem; font-weight:750; margin-bottom:8px; }
+        #compose p { font-size:.9rem; }
+        #compose label { display:block; font-weight:650; margin-top:16px; }
+        #compose .form-input { display:block; width:100%; font-weight:400; margin-top:5px; font-size:16px; color:#172033; }
+        #message { min-height:clamp(190px,39dvh,410px); resize:vertical; line-height:1.5; }
+        #notice { color:#1e3a8a; margin:10px 0; font-weight:600; overflow-wrap:anywhere; }
+        .inbox-card { overflow-wrap:anywhere; }
+        .inbox-card details { margin-top:14px; font-size:.92rem; }
+        .inbox-card summary { color:#334e83; cursor:pointer; font-weight:600; }
+        .inbox-card .inbox-actions { justify-content:flex-start; margin-top:18px; }
+        .private-notes { border-top:1px solid #e2e8f0; padding-top:12px; }
+        button:disabled { opacity:.55; cursor:not-allowed; }
+        .inbox-card .badge { margin:3px; }
+        [hidden] { display:none !important; }
     </style>
 </head>
 <body>
@@ -147,7 +163,7 @@
     <main class="inbox-main">
         <div class="inbox-wrap">
             <h1>Coaching inbox</h1>
-            <p class="inbox-lead">Athlete assessments from the website. Reply from <a href="mailto:coaching@7dtraining.com">coaching@7dtraining.com</a> with a short assessment, or route them to Project Podium.</p>
+            <p class="inbox-lead">Choose a follow-up, personalize the email and send it from coaching@7dtraining.com.</p>
 
             <section id="gate" class="inbox-gate" hidden>
                 <h2>Open the inbox</h2>
@@ -168,24 +184,34 @@
             <section id="app" hidden>
                 <p id="dev-banner" class="inbox-banner" hidden>This inbox is open on this computer because no inbox token is set. Set INBOX_TOKEN before athletes use the live site.</p>
                 <div class="inbox-stats">
-                    <div class="inbox-stat"><b id="count-pending">0</b><span>Needs review</span></div>
-                    <div class="inbox-stat"><b id="count-assessment">0</b><span>Short assessment</span></div>
+                    <div class="inbox-stat"><b id="count-pending">0</b><span>To contact</span></div>
+                    <div class="inbox-stat"><b id="count-assessment">0</b><span>1:1 coaching</span></div>
                     <div class="inbox-stat"><b id="count-podium">0</b><span>Project Podium</span></div>
                 </div>
                 <div class="inbox-toolbar">
                     <div class="inbox-filters" role="group" aria-label="Filter assessments">
                         <button type="button" data-filter="all" aria-pressed="true">All</button>
-                        <button type="button" data-filter="pending" aria-pressed="false">Needs review</button>
-                        <button type="button" data-filter="short_assessment" aria-pressed="false">Short assessment</button>
+                        <button type="button" data-filter="pending" aria-pressed="false">To contact</button>
+                        <button type="button" data-filter="short_assessment" aria-pressed="false">1:1 coaching</button>
                         <button type="button" data-filter="project_podium" aria-pressed="false">Project Podium</button>
                     </div>
                     <input id="search" class="form-input" type="search" placeholder="Search name or email" aria-label="Search assessments" />
                     <button type="button" id="refresh" class="inbox-text-btn">Refresh</button>
                 </div>
-                <div id="list"></div>
+                <button class="inbox-text-btn" id="verify" type="button">Check mailbox</button><p role="status" id="notice"></p><div id="list"></div>
             </section>
         </div>
     </main>
+    <dialog id="compose" aria-labelledby="compose-title">
+        <form id="send-form">
+            <h2 id="compose-title"></h2>
+            <p>From coaching@7dtraining.com</p><p id="recipient"></p>
+            <label>Subject<input class="form-input" id="subject" required maxlength="150"></label>
+            <label>Message<textarea class="form-input" id="message" required maxlength="5000"></textarea></label>
+            <p id="send-error" role="alert" class="inbox-error"></p>
+            <div class="inbox-actions"><button type="button" class="inbox-text-btn" id="cancel">Cancel</button><button class="btn-primary" id="send" type="submit">Send email</button></div>
+        </form>
+    </dialog>
     <script>
         const PODIUM_URL = "https://www.7dtraining.app";
         const COACHING_EMAIL = "coaching@7dtraining.com";
@@ -198,8 +224,8 @@
 
         function routeLabel(route) {
             if (route === "project_podium") return "Project Podium";
-            if (route === "short_assessment") return "Short assessment";
-            return "Needs review";
+            if (route === "short_assessment") return "1:1 coaching";
+            return "To contact";
         }
 
         function badgeClass(route) {
@@ -214,21 +240,79 @@
             return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
         }
 
-        function mailBody(inquiry, route) {
-            const greeting = `Hi ${inquiry.firstName},\n\nThanks for completing the 7D Training assessment.\n\n`;
-            const summary = `Focus: ${inquiry.focus}\n\nWeekly structure: ${inquiry.structure}\n\nPriorities: ${inquiry.priorities}\n\n`;
-            const close = route === "project_podium"
-                ? `Based on your experience and the time you have each week, Project Podium is the right place to start:\n${PODIUM_URL}\n\nReply if you want a coach to look at the plan with you.\n\nDiego\n7D Training\n${COACHING_EMAIL}`
-                : `Here is your short assessment. Reply with your next race, or the limiter you most want to move, and I will turn this into the next block of training.\n\nDiego\n7D Training\n${COACHING_EMAIL}`;
-            return greeting + summary + close;
+        const byId = id => document.getElementById(id);
+        const compose = byId('compose');
+        const drafts = new Map();
+        const notes = new Map();
+        let mailReady = false, active = null;
+        function draftFor(item, route) {
+            const podium = route === 'project_podium';
+            const goal = item.goalLabels.join(' and ') || 'endurance training';
+            const intro = 'Hi ' + item.firstName + ',\n\nThanks for sharing your goals with 7D Training. You mentioned ' + goal + ' and ' + item.hoursLabel.toLowerCase() + ' available for training.';
+            const next = podium
+                ? 'I recommend starting with Project Podium. You can build your training around the time you have each week.\n\nGet started here: ' + PODIUM_URL + '\n\nWhich event are you preparing for? Reply with the date and I can help you choose where to start.'
+                : 'With one-on-one coaching, I can adapt your plan each week around your schedule and how you’re recovering.\n\nWhat’s your next race or goal, and what’s getting in the way right now? Reply with those two details and I’ll suggest how we could work together.';
+            return {subject: podium ? 'Your 7D assessment and Project Podium invitation' : 'Your 7D assessment and a personal coaching plan',
+                text: [intro, item.focus, item.structure, next, 'Diego\n7D Training\n' + COACHING_EMAIL].join('\n\n')};
         }
-
-        function mailto(inquiry, route) {
-            const subject = route === "project_podium"
-                ? "Start with Project Podium"
-                : "Your 7D Training assessment";
-            return `mailto:${encodeURIComponent(inquiry.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody(inquiry, route))}`;
+        function preview(item, route) {
+            const key = item.id + route;
+            active = {item, route, key};
+            const draft = drafts.get(key) || draftFor(item, route);
+            byId('compose-title').textContent = routeLabel(route);
+            byId('recipient').textContent = 'To ' + item.firstName + ' ' + item.lastName + ' <' + item.email + '>';
+            byId('subject').value = draft.subject;
+            byId('message').value = draft.text;
+            const test = /\.invalid$/i.test(item.email);
+            byId('send').disabled = !mailReady || test;
+            byId('send-error').textContent = test ? 'Preview only. This test address cannot receive email.' : !mailReady ? 'Connect Private Email in Vercel to send.' : '';
+            compose.showModal();
         }
+        function remember() {
+            if (active) drafts.set(active.key,{subject:byId('subject').value,text:byId('message').value});
+        }
+        byId('cancel').onclick = () => compose.close();
+        compose.onclose = () => { remember(); active = null; };
+        compose.oncancel = event => { if (byId('cancel').disabled) event.preventDefault(); };
+        byId('send-form').onsubmit = async event => {
+            event.preventDefault();
+            if (!active || byId('send').disabled) return;
+            const {item,route,key} = active;
+            remember();
+            byId('send').disabled = byId('cancel').disabled = true;
+            byId('send').textContent = 'Sending…';
+            byId('send-error').textContent = '';
+            try {
+                const response = await fetch('/api/inbox/inquiries/' + item.id, {
+                    method:'POST', headers:{'content-type':'application/json'},
+                    body:JSON.stringify({route,...drafts.get(key)})
+                });
+                const result = await response.json();
+                if (response.status === 401) { compose.close(); showGate(); return; }
+                if (!response.ok) { byId('send-error').textContent = result.error || 'Check email status before retrying.'; return; }
+                active = null;
+                drafts.delete(key);
+                compose.close();
+                byId('notice').textContent = result.warning || 'Email accepted for ' + item.email + ' · ' + routeLabel(route);
+                await load().catch(() => { byId('notice').textContent += ' · Refresh to update the list.'; });
+            } catch {
+                byId('send-error').textContent = 'Confirmation unavailable. Refresh the inbox before trying again.';
+            } finally {
+                byId('send').disabled = byId('cancel').disabled = false;
+                byId('send').textContent = 'Send email';
+            }
+        };
+        byId('verify').onclick = async () => {
+            byId('verify').disabled = true;
+            byId('notice').textContent = 'Checking mailbox…';
+            try {
+                const r = await fetch('/api/inbox/inquiries',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+                const payload = await r.json();
+                if (r.status === 401) return showGate();
+                byId('notice').textContent = r.ok ? 'Connected to coaching@7dtraining.com' : payload.error;
+            } catch { byId('notice').textContent = 'Could not check the mailbox.'; }
+            finally { byId('verify').disabled = false; }
+        };
 
         function el(tag, className, text) {
             const node = document.createElement(tag);
@@ -276,12 +360,12 @@
             title.append(el("p", "muted", when(inquiry.createdAt)));
             const badges = el("div");
             badges.append(el("span", badgeClass(inquiry.route), routeLabel(inquiry.route)));
-            badges.append(el("span", "badge", inquiry.suggestedRoute === "project_podium" ? "Suggested: Project Podium" : "Suggested: short assessment"));
+            badges.append(el("span", "badge", inquiry.suggestedRoute === "project_podium" ? "Suggested: Project Podium" : "Suggested: 1:1 coaching"));
             header.append(title, badges);
 
             const contact = el("div", "inbox-contact");
-            const email = el("a", null, inquiry.email);
-            email.href = `mailto:${encodeURIComponent(inquiry.email)}`;
+            const email = el("span", null, inquiry.email);
+            
             contact.append(email);
             if (inquiry.phone) {
                 const phone = el("a", null, inquiry.phone);
@@ -302,27 +386,36 @@
             note.setAttribute("aria-label", `Note for ${inquiry.firstName} ${inquiry.lastName}`);
             note.maxLength = 2000;
 
-            const actions = el("div", "inbox-actions");
-            const save = el("button", "btn-outline", "Save note");
-            save.type = "button";
-            const assessment = el("button", "btn-outline", "Mark short assessment");
-            assessment.type = "button";
-            const podium = el("button", "btn-primary", "Route to Project Podium");
-            podium.type = "button";
-            const emailAssessment = el("a", "inbox-link", "Email short assessment");
-            emailAssessment.href = mailto(inquiry, "short_assessment");
-            const emailPodium = el("a", "inbox-link", "Email Project Podium link");
-            emailPodium.href = mailto(inquiry, "project_podium");
-            actions.append(save, assessment, podium, emailAssessment, emailPodium);
-
-            const error = el("p", "inbox-error");
-            error.hidden = true;
-
-            save.addEventListener("click", () => savePatch(inquiry, { coachNote: note.value }, save, error));
-            assessment.addEventListener("click", () => savePatch(inquiry, { route: "short_assessment", coachNote: note.value }, assessment, error));
-            podium.addEventListener("click", () => savePatch(inquiry, { route: "project_podium", coachNote: note.value }, podium, error));
-
-            card.append(header, contact, facts, summary, note, actions, error);
+            const privateNotes = el('details','private-notes');
+            const label = el('summary',null,'Private note' + (inquiry.coachNote ? ' · Saved' : ''));
+            note.placeholder = 'For your eyes only. Never included in email.';
+            note.value = notes.get(inquiry.id) ?? inquiry.coachNote;
+            const save = el('button','inbox-text-btn','Save note');
+            const error = el('p','inbox-error');
+            save.disabled = note.value === inquiry.coachNote;
+            note.oninput = () => {
+                notes.set(inquiry.id,note.value);
+                save.disabled = note.value === inquiry.coachNote;
+                label.textContent = save.disabled ? 'Private note' : 'Private note · Unsaved';
+            };
+            save.onclick = () => savePatch(inquiry,{coachNote:note.value},save,error);
+            privateNotes.append(label,note,save,error);
+            const actions = el('div','inbox-actions');
+            for (const route of ['short_assessment','project_podium']) {
+                const entry = inquiry.emails?.find(row => row.route === route);
+                const name = routeLabel(route);
+                if (entry) {
+                    actions.append(el('span',badgeClass(route),name + (entry.sent_at ? ' · Sent ' + when(entry.sent_at) : ' · Awaiting confirmation')));
+                } else {
+                    const button = el('button',route === 'short_assessment' ? 'btn-primary' : 'btn-outline',route === 'short_assessment' ? 'Preview coaching email' : 'Preview Podium invite');
+                    button.type = 'button';
+                    button.onclick = () => preview(inquiry,route);
+                    actions.append(button);
+                }
+            }
+            const details = el('details','report');
+            details.append(el('summary',null,'Assessment details'),summary);
+            card.append(header, contact, facts, details, actions, privateNotes);
             return card;
         }
 
@@ -338,7 +431,11 @@
                 const payload = await response.json().catch(() => ({}));
                 if (response.status === 401) return showGate();
                 if (!response.ok) throw new Error(payload.error || "Could not save this assessment.");
+                payload.inquiry.route = inquiry.route;
                 inquiries = inquiries.map((item) => item.id === payload.inquiry.id ? payload.inquiry : item);
+                payload.inquiry.emails = inquiry.emails;
+                if (notes.get(inquiry.id) === body.coachNote) notes.delete(inquiry.id);
+                byId('notice').textContent = 'Private note saved for ' + inquiry.firstName;
                 render();
             } catch (err) {
                 error.hidden = false;
@@ -377,7 +474,10 @@
             if (response.status === 401) return showGate();
             if (response.status === 503) return showConfig(payload.error || "Assessment storage is not configured yet.");
             if (!response.ok) return showConfig(payload.error || "The inbox could not be loaded.");
+            mailReady = payload.mailReady === true;
+            if (!mailReady) byId('notice').textContent = 'Email setup pending. Preview drafts and save notes now.';
             inquiries = payload.inquiries || [];
+            for (const item of inquiries) item.route = item.emails?.filter(e => e.sent_at).sort((a,b) => b.sent_at.localeCompare(a.sent_at))[0]?.route || 'pending';
             showApp(payload.devAccess === true);
         }
 
@@ -401,11 +501,11 @@
 
         document.getElementById("sign-out").addEventListener("click", async () => {
             await fetch("/api/inbox/session", { method: "DELETE" });
-            inquiries = [];
+            inquiries = []; notes.clear(); drafts.clear(); listEl.replaceChildren(); byId('notice').textContent = ''; byId('send-form').reset();
             showGate();
         });
 
-        document.getElementById("refresh").addEventListener("click", load);
+        document.getElementById("refresh").addEventListener("click", () => load().catch(() => { byId("notice").textContent = "Refresh failed. Check your connection."; }));
         document.getElementById("search").addEventListener("input", render);
         document.querySelectorAll(".inbox-filters button").forEach((button) => {
             button.addEventListener("click", () => {
