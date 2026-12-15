@@ -147,6 +147,42 @@ export async function handleRequest(req, url) {
   }
 }
 
+async function coachingTransport(pass) {
+  const { default: nodemailer } = await import('nodemailer');
+  return nodemailer.createTransport({
+    host: 'mail.privateemail.com', port: 465, secure: true,
+    auth: { user: COACHING_EMAIL, pass },
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000,
+    disableFileAccess: true, disableUrlAccess: true
+  });
+}
+
+// Send only to the coaching mailbox. Keep contact details in the private inbox.
+async function notifyCoach() {
+  const pass = process.env.COACHING_SMTP_PASSWORD?.trim();
+  if (!pass) throw Object.assign(new Error('Mailbox not configured'), {code:'NO_SMTP_PASSWORD'});
+  const smtp = await coachingTransport(pass);
+  const inboxUrl = 'https://www.7dtraining.com/inbox.html';
+  const time = new Intl.DateTimeFormat('es-CO', {
+    timeZone:'America/Bogota', dateStyle:'medium', timeStyle:'medium'
+  }).format(new Date());
+  const subject = 'Nueva evaluación 7D Training · ' + time;
+  const text = 'Un potencial cliente completó la evaluación en 7D Training.\n\n' + time + ' (Bogotá)\n\nAbre la bandeja para revisar sus respuestas y elegir el seguimiento.\n' + inboxUrl;
+  const html = '<div lang="es" style="background:#eff4fc;padding:20px 10px;font:16px/1.5 Arial,sans-serif;color:#263752">' +
+    '<div style="max-width:520px;margin:auto;background:#fff;border-radius:14px;padding:24px">' +
+    '<img width="88" height="88" alt="7D Training" src="https://www.7dtraining.com/assets/images/photo_Logo_7d_Trainign-1757015790518.jpg">' +
+    '<h1 style="color:#1e3a8a;font-size:24px;margin:0">Nueva evaluación recibida</h1>' +
+    '<p style="color:#526581;font-size:14px">' + time + ' (Bogotá)</p>' +
+    '<p>Un potencial cliente completó la evaluación en 7D Training. Revisa sus respuestas para recomendarle entrenamiento personal o Project Podium.</p>' +
+    '<a style="display:inline-block;background:#c2410c;color:#fff;font-weight:bold;text-decoration:none;padding:13px 20px;border-radius:8px" href="' + inboxUrl + '">Ver evaluaciones</a></div></div>';
+  const result = await smtp.sendMail({
+    from: { name:'7D Training | Evaluaciones', address:COACHING_EMAIL },
+    to: COACHING_EMAIL, envelope: {from:COACHING_EMAIL,to:[COACHING_EMAIL]},
+    subject, text, html
+  });
+  if (!result.accepted?.length) throw Object.assign(new Error('No recipient accepted'),{code:'NOT_ACCEPTED'});
+}
+
 async function postAssessment(req) {
   try {
     const max = Number(process.env.ASSESSMENT_RATE_LIMIT || 8);
@@ -156,6 +192,12 @@ async function postAssessment(req) {
       });
     }
     const saved = await createInquiry(await readJson(req));
+    // Await SMTP on serverless hosts, but never fail an already saved assessment.
+    try {
+      await notifyCoach();
+    } catch (error) {
+      console.error('assessment notification failed', error.code || 'unknown');
+    }
     return json(201, saved);
   } catch (error) {
     return failure(error, "athlete");
@@ -221,13 +263,7 @@ async function coachMail(req, id) {
   if (auth.dev || !pass) return json(503, { error: 'Connect the coaching mailbox in Vercel first.' });
   if (!req.headers.origin || !/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(403, {error:'Use the coaching inbox.'});
   if (limited('coach-mail', 25, 60000)) return json(429, {error:'Wait one minute before trying again.'});
-  const { default: nodemailer } = await import('nodemailer');
-  const smtp = nodemailer.createTransport({
-    host: 'mail.privateemail.com', port: 465, secure: true,
-    auth: { user: COACHING_EMAIL, pass },
-    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000,
-    disableFileAccess: true, disableUrlAccess: true
-  });
+  const smtp = await coachingTransport(pass);
   if (!id) {
     try { await smtp.verify(); return json(200, { ok: true }); }
     catch { return json(502, { error: 'Could not sign in to Private Email. Check the app password and SMTP access.' }); }
