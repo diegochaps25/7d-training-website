@@ -2,6 +2,7 @@
   "name": "7d-training-website",
   "private": true,
   "dependencies": {
+    "nodemailer": "10.6.7",
     "pg": "^8.23.1"
   }
 }
