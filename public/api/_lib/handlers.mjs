@@ -1,3 +1,4 @@
+import { renderEmail } from '../../coaching-email.mjs';
 import { sql } from './db.mjs';
 import { COACHING_EMAIL } from './copy.mjs';
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
@@ -235,7 +236,7 @@ async function coachMail(req, id) {
   if (!['short_assessment','project_podium'].includes(route) || typeof subject !== 'string' ||
       !subject.trim() || subject.length > 150 || /[\r\n\0]/.test(subject) || typeof text !== 'string' ||
       !text.trim() || text.length > 5000) return json(400, {error:'Review the subject and message.'});
-  if (route === 'project_podium' && !text.includes('https://www.7dtraining.app')) return json(400,{error:'Include the Project Podium link.'});
+  const content = renderEmail(route, text);
   const [row] = await sql('select email from assessment_inquiries where id=$1 and consent=true', [id]);
   if (!row || !/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(row.email) || /\.invalid$/i.test(row.email)) {
     return json(400, {error:'This test or invalid address cannot receive mail.'});
@@ -247,7 +248,7 @@ async function coachMail(req, id) {
   try {
     info = await smtp.sendMail({ from: {name:'Diego | 7D Training', address:COACHING_EMAIL},
       to: {address:row.email, name:''}, envelope:{from:COACHING_EMAIL,to:[row.email]},
-      replyTo:COACHING_EMAIL, subject:subject.trim(), text:text.trim() });
+      replyTo:COACHING_EMAIL, subject:subject.trim(), html:content.html, text:content.text });
   } catch (err) {
     if (err.responseCode >= 400 || ['EAUTH','EDNS','ECONNECTION','EENVELOPE'].includes(err.code) || err.command === 'CONN') {
       await sql('delete from assessment_emails where inquiry_id=$1 and route=$2 and sent_at is null',key);
