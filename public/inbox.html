@@ -534,10 +534,10 @@
 
         document.getElementById("refresh").addEventListener("click", () => load().catch(() => { byId("notice").textContent = "Refresh failed. Check your connection."; }));
         document.getElementById("search").addEventListener("input", render);
-        document.querySelectorAll(".inbox-filters button").forEach((button) => {
+        document.querySelectorAll(".inbox-filters button[data-filter]").forEach((button) => {
             button.addEventListener("click", () => {
                 filter = button.dataset.filter;
-                document.querySelectorAll(".inbox-filters button").forEach((item) => {
+                document.querySelectorAll(".inbox-filters button[data-filter]").forEach((item) => {
                     item.setAttribute("aria-pressed", item === button ? "true" : "false");
                 });
                 render();
