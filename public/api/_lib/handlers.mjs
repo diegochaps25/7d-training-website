@@ -1,3 +1,5 @@
+import { sql } from './db.mjs';
+import { COACHING_EMAIL } from './copy.mjs';
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createInquiry, listInquiries, updateInquiry } from "./inquiries.mjs";
 
@@ -135,6 +137,7 @@ export async function handleRequest(req, url) {
     if (req.method === "DELETE" && path === "/api/inbox/session") return deleteSession(req);
     if (req.method === "GET" && path === "/api/inbox/inquiries") return await getInquiries(req);
     const match = path.match(/^\/api\/inbox\/inquiries\/([0-9a-f-]{36})$/i);
+    if (req.method === 'POST' && (match || path === '/api/inbox/inquiries')) return await coachMail(req, match?.[1]);
     if (req.method === "PATCH" && match) return await patchInquiry(req, match[1]);
     if (path.startsWith("/api/")) return json(404, { error: "Not found." });
     return null;
@@ -186,7 +189,12 @@ async function getInquiries(req) {
   if (!auth.ok) return auth.result;
   try {
     const inquiries = await listInquiries();
-    return json(200, { inquiries, devAccess: auth.dev });
+    const history = inquiries.length ? await sql(
+      'select inquiry_id, route, sent_at from assessment_emails where inquiry_id = any($1::text[])',
+      [inquiries.map(item => item.id)]
+    ) : [];
+    for (const item of inquiries) item.emails = history.filter(row => row.inquiry_id === item.id);
+    return json(200, { inquiries, devAccess: auth.dev, mailReady: !!process.env.COACHING_SMTP_PASSWORD?.trim() && !auth.dev });
   } catch (error) {
     return failure(error, "coach");
   }
@@ -201,4 +209,57 @@ async function patchInquiry(req, id) {
   } catch (error) {
     return failure(error, "coach");
   }
+}
+
+// A reservation prevents a second request from sending the same invitation.
+// Keep it if SMTP acceptance is uncertain, including a crash after DATA.
+async function coachMail(req, id) {
+  const auth = inboxAuth(req);
+  if (!auth.ok) return auth.result;
+  const pass = process.env.COACHING_SMTP_PASSWORD?.trim();
+  if (auth.dev || !pass) return json(503, { error: 'Connect the coaching mailbox in Vercel first.' });
+  if (!req.headers.origin || !/^application\/json\b/i.test(req.headers['content-type'] || '')) return json(403, {error:'Use the coaching inbox.'});
+  if (limited('coach-mail', 25, 60000)) return json(429, {error:'Wait one minute before trying again.'});
+  const { default: nodemailer } = await import('nodemailer');
+  const smtp = nodemailer.createTransport({
+    host: 'mail.privateemail.com', port: 465, secure: true,
+    auth: { user: COACHING_EMAIL, pass },
+    connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 15000,
+    disableFileAccess: true, disableUrlAccess: true
+  });
+  if (!id) {
+    try { await smtp.verify(); return json(200, { ok: true }); }
+    catch { return json(502, { error: 'Could not sign in to Private Email. Check the app password and SMTP access.' }); }
+  }
+  const { route, subject, text } = await readJson(req);
+  if (!['short_assessment','project_podium'].includes(route) || typeof subject !== 'string' ||
+      !subject.trim() || subject.length > 150 || /[\r\n\0]/.test(subject) || typeof text !== 'string' ||
+      !text.trim() || text.length > 5000) return json(400, {error:'Review the subject and message.'});
+  if (route === 'project_podium' && !text.includes('https://www.7dtraining.app')) return json(400,{error:'Include the Project Podium link.'});
+  const [row] = await sql('select email from assessment_inquiries where id=$1 and consent=true', [id]);
+  if (!row || !/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(row.email) || /\.invalid$/i.test(row.email)) {
+    return json(400, {error:'This test or invalid address cannot receive mail.'});
+  }
+  const key = [id, route];
+  const claim = await sql('insert into assessment_emails (inquiry_id, route) values ($1,$2) on conflict do nothing returning inquiry_id', key);
+  if (!claim.length) return json(409, {error:'Already sent or awaiting confirmation. Refresh the inbox.'});
+  let info;
+  try {
+    info = await smtp.sendMail({ from: {name:'Diego | 7D Training', address:COACHING_EMAIL},
+      to: {address:row.email, name:''}, envelope:{from:COACHING_EMAIL,to:[row.email]},
+      replyTo:COACHING_EMAIL, subject:subject.trim(), text:text.trim() });
+  } catch (err) {
+    if (err.responseCode >= 400 || ['EAUTH','EDNS','ECONNECTION','EENVELOPE'].includes(err.code) || err.command === 'CONN') {
+      await sql('delete from assessment_emails where inquiry_id=$1 and route=$2 and sent_at is null',key);
+      return json(502,{error:err.code==='EAUTH' ? 'Mailbox sign-in failed. Check the app password.' : 'Email was not accepted. Check the address and mailbox connection.'});
+    }
+    return json(502,{error:'Delivery uncertain. Check with your email provider before retrying.'});
+  }
+  if (!info.accepted?.length) return json(502,{error:'No confirmation from the mail server.'});
+  try {
+    await sql('with sent as (update assessment_emails set sent_at=now(), message_id=$3 where inquiry_id=$1 and route=$2 returning inquiry_id) update assessment_inquiries set route=$2, updated_at=now() where id in (select inquiry_id from sent)', [...key, info.messageId]);
+  } catch {
+    return json(202,{warning:'Email accepted, but the status could not be saved. Do not resend.'});
+  }
+  return json(200,{ok:true});
 }
