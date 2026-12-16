@@ -1,6 +1,7 @@
 import { renderEmail } from '../../coaching-email.mjs';
 import { sql } from './db.mjs';
-import { COACHING_EMAIL } from './copy.mjs';
+import { parseInquiry } from './validate.mjs';
+import { COACHING_EMAIL, experienceLabel, hoursLabel, goalLabel } from './copy.mjs';
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createInquiry, listInquiries, updateInquiry } from "./inquiries.mjs";
 
@@ -183,6 +184,31 @@ async function notifyCoach() {
   if (!result.accepted?.length) throw Object.assign(new Error('No recipient accepted'),{code:'NOT_ACCEPTED'});
 }
 
+async function sendAthleteCopy(record, saved) {
+  const address = record.email;
+  if (!/^[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(address) || /\.invalid$/i.test(address)) {
+    throw Object.assign(new Error('Invalid recipient'), {code:'INVALID_RECIPIENT'});
+  }
+  const hash = createHash('sha256').update(address).digest('hex');
+  if (limited('receipt:' + hash, 2, 60 * 60 * 1000)) {
+    throw Object.assign(new Error('Receipt limit'), {code:'RECEIPT_LIMIT'});
+  }
+  const pass = process.env.COACHING_SMTP_PASSWORD?.trim();
+  if (!pass) throw Object.assign(new Error('Mailbox not configured'), {code:'NO_SMTP_PASSWORD'});
+  // Use only server-defined labels and recommendations, never arbitrary form text.
+  const body = ['Thanks for completing your free assessment. Here is your copy.',
+    [experienceLabel(record.experience), hoursLabel(record.weeklyHours), record.goals.map(goalLabel).join(', ')].filter(Boolean).join(' · '),
+    saved.focus, saved.structure, saved.priorities, saved.nextSteps].join('\n\n');
+  const content = renderEmail(saved.suggestedRoute, body);
+  const smtp = await coachingTransport(pass);
+  const info = await smtp.sendMail({
+    from: {name:'7D Training', address:COACHING_EMAIL}, replyTo:COACHING_EMAIL,
+    to: {name:'', address}, envelope:{from:COACHING_EMAIL, to:[address]},
+    subject:'Your free assessment | 7D Training', ...content
+  });
+  if (!info.accepted?.length) throw Object.assign(new Error('No recipient accepted'), {code:'NOT_ACCEPTED'});
+}
+
 async function postAssessment(req) {
   try {
     const max = Number(process.env.ASSESSMENT_RATE_LIMIT || 8);
@@ -191,13 +217,16 @@ async function postAssessment(req) {
         error: "Too many assessments from this network. Please try again later or message us on WhatsApp.",
       });
     }
-    const saved = await createInquiry(await readJson(req));
-    // Await SMTP on serverless hosts, but never fail an already saved assessment.
-    try {
-      await notifyCoach();
-    } catch (error) {
-      console.error('assessment notification failed', error.code || 'unknown');
-    }
+    const input = await readJson(req);
+    const record = parseInquiry(input);
+    const saved = await createInquiry(input);
+    // Independent deliveries. SMTP failure must not cause duplicate database submissions.
+    const results = await Promise.allSettled([notifyCoach(), sendAthleteCopy(record, saved)]);
+    results.forEach((result, index) => {
+      const channel = index === 0 ? 'coach' : 'athlete';
+      if (result.status === 'rejected') console.error('assessment mail failed', channel, result.reason?.code || 'unknown', result.reason?.responseCode || '');
+      else console.info('assessment mail accepted', channel);
+    });
     return json(201, saved);
   } catch (error) {
     return failure(error, "athlete");
